@@ -3,7 +3,8 @@ import type { Board } from '~/types/board'
 // The list of boards for the overview. Every change goes through one of the functions below,
 // just like useBoard does for the objects on one board.
 export function useBoards() {
-  const api = $fetch.create({ baseURL: useRuntimeConfig().public.apiBase })
+  // The login cookies have to go along: the backend only lists and creates boards for a logged-in user.
+  const api = $fetch.create({ baseURL: useRuntimeConfig().public.apiBase, credentials: 'include' })
   const boards = useState<Board[]>('boards', () => [])
 
   async function load() {
@@ -38,5 +39,18 @@ export function useBoards() {
     api(`/boards/${id}`, { method: 'DELETE' })
   }
 
-  return { boards: readonly(boards), load, getBoard, addBoard, renameBoard, removeBoard }
+  // Returns false if nobody with this email has logged in yet (the backend answers 404).
+  async function addMember(id: string, email: string) {
+    try {
+      const board = await api<Board>(`/boards/${id}/members`, { method: 'POST', body: { email } })
+      boards.value = boards.value.map(other => (other.id === id ? board : other))
+      return true
+    }
+    catch (error) {
+      if ((error as { statusCode?: number }).statusCode === 404) return false
+      throw error
+    }
+  }
+
+  return { boards: readonly(boards), load, getBoard, addBoard, renameBoard, removeBoard, addMember }
 }

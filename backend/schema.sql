@@ -2,6 +2,8 @@
 -- Running it RESETS the database: every board and object is deleted.
 -- Run it in the Supabase SQL Editor, or ask Claude to run it through the Supabase MCP.
 
+drop table if exists board_members;
+drop table if exists profiles;
 drop table if exists objects;
 drop table if exists boards;
 
@@ -32,4 +34,25 @@ create table objects (
 alter table boards enable row level security;
 alter table objects enable row level security;
 
-insert into boards (id, name) values (gen_random_uuid()::text, 'Mein erstes Board');
+-- Everyone who has logged in once. The backend saves the profile after every login,
+-- so members can be found by their email.
+create table profiles (
+  id         uuid primary key references auth.users(id) on delete cascade,
+  email      text not null unique,
+  name       text not null,
+  avatar_url text
+);
+
+-- Who may see which board. Whoever creates a board is its first member.
+create table board_members (
+  board_id text not null references boards(id) on delete cascade,
+  user_id  uuid not null references profiles(id) on delete cascade,
+  primary key (board_id, user_id)
+);
+
+alter table profiles enable row level security;
+alter table board_members enable row level security;
+
+-- The backend's secret key acts as service_role. New tables are not always granted to it
+-- automatically, and without these grants every request ends in "permission denied".
+grant select, insert, update, delete on boards, objects, profiles, board_members to service_role;
