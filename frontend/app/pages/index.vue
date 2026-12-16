@@ -5,6 +5,15 @@ import { Pencil as PencilIcon, Plus as PlusIcon, Trash2 as TrashIcon, UserPlus a
 // Overview of the boards of whoever is logged in: open, create, rename, share and delete them.
 const { user, load: loadUser } = useAuth()
 const { boards, load, addBoard, renameBoard, removeBoard, addMember } = useBoards()
+
+// Who is on which board changes all the time, so the overview asks again every 10 seconds.
+const ONLINE_REFRESH = 10_000
+let refreshTimer: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  refreshTimer = setInterval(() => user.value && load(), ONLINE_REFRESH)
+})
+onUnmounted(() => clearInterval(refreshTimer))
+
 await loadUser()
 if (user.value) await load()
 
@@ -34,6 +43,11 @@ async function onShare(board: Board) {
     if (!message) throw error
     window.alert(message)
   }
+}
+
+// A green ring: this member has the board open right now.
+function ringClass(board: Board, memberId: string) {
+  return board.online?.includes(memberId) ? 'ring-green-500' : 'ring-white'
 }
 
 // Deleting a board also deletes every object on it, so ask first.
@@ -77,8 +91,8 @@ function onRemove(board: Board) {
             <span class="shrink-0 text-sm text-muted-foreground">{{ new Date(board.createdAt).toLocaleDateString('de-DE') }}</span>
             <span class="ml-auto flex shrink-0 -space-x-2">
               <template v-for="member in board.members" :key="member.id">
-                <img v-if="member.avatarUrl" referrerpolicy="no-referrer" :src="member.avatarUrl" :alt="member.name" :title="member.name" class="size-7 rounded-full ring-2 ring-white">
-                <span v-else :title="member.name" class="flex size-7 items-center justify-center rounded-full bg-muted text-xs ring-2 ring-white">{{ member.name[0] }}</span>
+                <img v-if="member.avatarUrl" referrerpolicy="no-referrer" :src="member.avatarUrl" :alt="member.name" :title="member.name" class="size-7 rounded-full ring-2" :class="ringClass(board, member.id)">
+                <span v-else :title="member.name" class="flex size-7 items-center justify-center rounded-full bg-muted text-xs ring-2" :class="ringClass(board, member.id)">{{ member.name[0] }}</span>
               </template>
             </span>
           </NuxtLink>
